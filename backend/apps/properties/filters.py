@@ -28,8 +28,11 @@ class SearchParameters(serializers.Serializer):
         return values
 
 
-def offer_constraint(params):
-    conditions = Q(is_active=True, source__is_published=True)
+def offer_constraint(params, prefix=""):
+    def offer_q(**lookups):
+        return Q(**{f"{prefix}{key}": value for key, value in lookups.items()})
+
+    conditions = offer_q(is_active=True, source__is_published=True)
     for field, lookup in {
         "city": "city__icontains", "state": "state__iexact", "neighborhood": "neighborhood__icontains",
         "transaction_type": "transaction_type", "property_type": "property_type",
@@ -37,16 +40,16 @@ def offer_constraint(params):
         "bedrooms": "bedrooms__gte", "bathrooms": "bathrooms__gte", "parking_spaces": "parking_spaces__gte",
     }.items():
         if field in params:
-            conditions &= Q(**{lookup: params[field]})
+            conditions &= offer_q(**{lookup: params[field]})
     if location := params.get("location"):
-        conditions &= Q(city__icontains=location) | Q(neighborhood__icontains=location) | Q(state__iexact=location)
+        conditions &= offer_q(city__icontains=location) | offer_q(neighborhood__icontains=location) | offer_q(state__iexact=location)
     types = {"apartamento": "apartment", "casa": "house", "terreno": "land", "comercial": "commercial"}
     for term in params.get("q", "").split():
         if term.lower() in {"em", "com", "de", "e"}:
             continue
-        text = Q(title__icontains=term) | Q(description__icontains=term) | Q(city__icontains=term) | Q(neighborhood__icontains=term)
+        text = offer_q(title__icontains=term) | offer_q(description__icontains=term) | offer_q(city__icontains=term) | offer_q(neighborhood__icontains=term)
         if term.lower() in types:
-            text |= Q(property_type=types[term.lower()])
+            text |= offer_q(property_type=types[term.lower()])
         conditions &= text
     return conditions
 

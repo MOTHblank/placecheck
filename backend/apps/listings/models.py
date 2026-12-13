@@ -72,6 +72,10 @@ class ListingPriceHistory(models.Model):
 
     class Meta:
         ordering = ["-captured_at", "-id"]
+        indexes = [
+            models.Index(fields=["listing", "captured_at", "id"], name="listing_history_capture_idx"),
+            models.Index(fields=["listing", "price"], name="listing_history_price_idx"),
+        ]
 
     def __str__(self):
         return f"{self.listing} — {self.price}"
